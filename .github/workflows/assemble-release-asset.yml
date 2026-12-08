@@ -1,0 +1,52 @@
+name: assemble-release-asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release tag holding the .partNN assets
+        default: v0.3.46
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p parts
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p '*.part*' -D parts
+          ls -l parts
+
+      - name: Assemble and verify
+        run: |
+          set -euo pipefail
+          cat $(ls parts/*.part* | sort) > assembled.exe
+          echo "size=$(stat -c %s assembled.exe)"
+          echo "sha256=$(sha256sum assembled.exe | cut -d' ' -f1)"
+          test "$(stat -c %s assembled.exe)" = "205345970"
+          test "$(sha256sum assembled.exe | cut -d' ' -f1)" = "dea3d40a4165011c27e591fd44fc28723b0969ddd576c6450f7ccefabcd8582c"
+
+      - name: Upload single asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp assembled.exe vLLM-Fabric-Setup-0.3.46-x64.exe
+          gh release upload "${{ inputs.tag }}" vLLM-Fabric-Setup-0.3.46-x64.exe --clobber -R "${{ github.repository }}"
+          gh api "repos/${{ github.repository }}/releases/tags/${{ inputs.tag }}" --jq '.assets[] | "\(.name) \(.size) \(.state)"'
+
+      - name: Remove part assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RID=$(gh api "repos/${{ github.repository }}/releases/tags/${{ inputs.tag }}" --jq '.id')
+          gh api "repos/${{ github.repository }}/releases/$RID/assets" --jq '.[] | select(.name | contains(".part")) | .id' |
+            while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"; done
