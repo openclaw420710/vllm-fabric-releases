@@ -5,7 +5,7 @@ on:
     inputs:
       tag:
         description: release tag holding the .partNN assets
-        default: v0.3.46
+        default: v0.3.50
         required: true
 
 permissions:
@@ -30,16 +30,16 @@ jobs:
           cat $(ls parts/*.part* | sort) > assembled.exe
           echo "size=$(stat -c %s assembled.exe)"
           echo "sha256=$(sha256sum assembled.exe | cut -d' ' -f1)"
-          test "$(stat -c %s assembled.exe)" = "205345970"
-          test "$(sha256sum assembled.exe | cut -d' ' -f1)" = "dea3d40a4165011c27e591fd44fc28723b0969ddd576c6450f7ccefabcd8582c"
+          test "$(stat -c %s assembled.exe)" = "205359355"
+          test "$(sha256sum assembled.exe | cut -d' ' -f1)" = "4772a811521b97517980721a8f62ddd1acf3773a903848eb85f83dc2c11c8844"
 
       - name: Upload single asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp assembled.exe vLLM-Fabric-Setup-0.3.46-x64.exe
-          gh release upload "${{ inputs.tag }}" vLLM-Fabric-Setup-0.3.46-x64.exe --clobber -R "${{ github.repository }}"
+          cp assembled.exe vLLM-Fabric-Setup-0.3.50-x64.exe
+          gh release upload "${{ inputs.tag }}" vLLM-Fabric-Setup-0.3.50-x64.exe --clobber -R "${{ github.repository }}"
           gh api "repos/${{ github.repository }}/releases/tags/${{ inputs.tag }}" --jq '.assets[] | "\(.name) \(.size) \(.state)"'
 
       - name: Remove part assets
